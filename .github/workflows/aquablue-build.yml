@@ -27,11 +27,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi libpng-dev python3-pil
 
-      - name: Build FireRed baseline ROM
-        run: make -j2 all
-
       - name: Retrieve the AquaBlue title-screen source image from Postimages
-        continue-on-error: true
         run: |
           curl --fail --location --retry 3 --retry-delay 2 \
             'https://i.postimg.cc/rFK1Z3Ph/705faa5d-724b-41b3-b5df-0466d7f0d975.png' \
@@ -45,13 +41,27 @@ jobs:
           print(f"Retrieved PNG: {image.size[0]}x{image.size[1]}, mode={image.mode}")
           PY
 
-      - name: Build corrected AquaBlue title artwork with the authentic Pokémon logo
-        if: hashFiles('aquablue-title-source.png') != ''
+      - name: Generate native GBA AquaBlue title-screen source assets
         run: |
           python3 tools/aquablue/prepare_title_art.py
-          file aquablue-title-corrected.png aquablue-title-logo.png aquablue-title-logo-4bpp.png
+          file graphics/title_screen/firered/game_title_logo.png
+          file graphics/title_screen/firered/box_art_mon.png
+          python3 - <<'PY'
+          from PIL import Image
+          logo = Image.open("graphics/title_screen/firered/game_title_logo.png")
+          mon = Image.open("graphics/title_screen/firered/box_art_mon.png")
+          assert logo.size == (256, 64), logo.size
+          assert mon.size == (96, 96), mon.size
+          assert logo.mode == "RGBA" and mon.mode == "RGBA"
+          print("Validated title logo (256x64) and Blastoise layer (96x96).")
+          PY
 
-      - name: Upload ROM and prepared title graphics
+      - name: Build ROM with integrated AquaBlue title graphics
+        run: |
+          make clean
+          make -j2 all
+
+      - name: Upload integrated ROM and title graphics
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -62,4 +72,5 @@ jobs:
             aquablue-title-source.png
             aquablue-title-corrected.png
             aquablue-title-logo.png
-            aquablue-title-logo-4bpp.png
+            graphics/title_screen/firered/game_title_logo.png
+            graphics/title_screen/firered/box_art_mon.png
