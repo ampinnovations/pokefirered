@@ -6,7 +6,6 @@ This script writes the logo layer (256x64) and featured-mon layer (96x96)
 that the normal graphics_file_rules.mk pipeline converts into GBA tiles,
 tilemaps, and palettes before linking the ROM.
 """
-from collections import deque
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -82,51 +81,18 @@ def save_indexed(source, path, colours):
 # palette leaves the upper 48 entries uninitialised and produces corrupted art.
 save_indexed(logo, LOGO_ASSET, 208)
 
-# Isolate Blastoise from the supplied title artwork for the native 96x96
-# featured-Pokémon layer. Flood-fill only edge-connected backdrop colours;
-# the dark sprite outline prevents the fill from crossing into the subject.
-crop = image.crop((805, 285, 1205, 685)).convert("RGBA")
-w, h = crop.size
-pix = crop.load()
-mask = Image.new("L", (w, h), 255)
-mp = mask.load()
-queue = deque()
-seen = bytearray(w * h)
-for x in range(w):
-    queue.append((x, 0))
-    queue.append((x, h - 1))
-for y in range(h):
-    queue.append((0, y))
-    queue.append((w - 1, y))
-seeds = []
-while queue:
-    x, y = queue.popleft()
-    idx = y * w + x
-    if seen[idx]:
-        continue
-    seen[idx] = 1
-    r, g, b, a = pix[x, y]
-    # Sky is strongly yellow; sea is strongly cyan/blue. Only flood-fill
-    # pixels that retain those backdrop characteristics and are not dark.
-    is_sky = r > 170 and g > 145 and b < 145 and r - b > 55
-    is_sea = b > 145 and g > 90 and g > r * 1.12 and b > r * 1.15
-    if not (is_sky or is_sea):
-        continue
-    mp[x, y] = 0
-    if x: queue.append((x - 1, y))
-    if x + 1 < w: queue.append((x + 1, y))
-    if y: queue.append((x, y - 1))
-    if y + 1 < h: queue.append((x, y + 1))
+# Use the game's native Blastoise front sprite rather than cutting a subject
+# out of the 1280x853 promotional composite. The composite crop contains
+# resampling/edge contamination and its photographic colours collapse badly
+# into the GBA's 4bpp (16-colour) sprite palette.
+native_mon = Image.open("graphics/pokemon/blastoise/front.png").convert("RGBA")
+if native_mon.size != (64, 64):
+    raise SystemExit(f"Unexpected native Blastoise sprite dimensions: {native_mon.size}")
 
-crop.putalpha(mask)
-bbox = crop.getbbox()
-if bbox:
-    crop = crop.crop(bbox)
-crop.thumbnail((92, 92), Image.Resampling.LANCZOS)
-mon = Image.new("RGBA", (96, 96), (0, 0, 0, 0))
-mon.alpha_composite(crop, ((96 - crop.width) // 2, (96 - crop.height) // 2))
-# The normal build rules consume PNG source assets and generate the .4bpp
-# tiles, .bin tilemaps, and palette binaries used by title_screen.c.
+# Scale with nearest-neighbour only: preserve the original pixel-art edges and
+# avoid introducing blended colours that would muddy the 4bpp palette.
+native_mon = native_mon.resize((96, 96), Image.Resampling.NEAREST)
+mon = native_mon
 save_indexed(mon, MON_ASSET, 16)
 
 # Preserve a full-size visual record for CI artifact inspection.
