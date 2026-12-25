@@ -49,7 +49,6 @@ static void SetGpuRegsForTitleScreenRun(void);
 static void SetTitleScreenScene_Restart(s16 *data);
 static void SetTitleScreenScene_Cry(s16 *data);
 static void Task_TitleScreen_SlideWin0(u8 taskId);
-static void SignalEndTitleScreenPaletteSomethingTask(void);
 static void UpdateScanlineEffectRegBuffer(s16 y);
 static void ScheduleStopScanlineEffect(void);
 static void LoadMainTitleScreenPalsAndResetBgs(void);
@@ -366,12 +365,9 @@ void CB2_InitTitleScreen(void)
         LoadPalette(gGraphics_TitleScreen_GameTitleLogoPals, BG_PLTT_ID(0), 13 * PLTT_SIZE_4BPP);
         DecompressAndCopyTileDataToVram(0, gGraphics_TitleScreen_GameTitleLogoTiles, 0, 0, 0);
         DecompressAndCopyTileDataToVram(0, gGraphics_TitleScreen_GameTitleLogoMap, 0, 0, 1);
-        LoadPalette(gGraphics_TitleScreen_BoxArtMonPals, BG_PLTT_ID(13), PLTT_SIZE_4BPP);
-        DecompressAndCopyTileDataToVram(1, gGraphics_TitleScreen_BoxArtMonTiles, 0, 0, 0);
-        DecompressAndCopyTileDataToVram(1, gGraphics_TitleScreen_BoxArtMonMap, 0, 0, 1);
-        LoadPalette(gGraphics_TitleScreen_BackgroundPals, BG_PLTT_ID(15), PLTT_SIZE_4BPP);
-        DecompressAndCopyTileDataToVram(2, gGraphics_TitleScreen_CopyrightPressStartTiles, 0, 0, 0);
-        DecompressAndCopyTileDataToVram(2, gGraphics_TitleScreen_CopyrightPressStartMap, 0, 0, 1);
+        LoadPalette(gGraphics_TitleScreen_AquaBlueBgPals, BG_PLTT_ID(15), PLTT_SIZE_4BPP);
+        DecompressAndCopyTileDataToVram(2, gGraphics_TitleScreen_AquaBlueBgTiles, 0, 0, 0);
+        DecompressAndCopyTileDataToVram(2, gGraphics_TitleScreen_AquaBlueBgMap, 0, 0, 1);
         LoadPalette(gGraphics_TitleScreen_BackgroundPals, BG_PLTT_ID(14), PLTT_SIZE_4BPP);
         DecompressAndCopyTileDataToVram(3, sBorderBgTiles, 0, 0, 0);
         DecompressAndCopyTileDataToVram(3, sBorderBgMap, 0, 0, 1);
@@ -473,7 +469,7 @@ static void SetTitleScreenScene_Init(s16 *data)
     struct ScanlineEffectParams params;
 
     HideBg(0);
-    ShowBg(1);
+    HideBg(1);
     ShowBg(2);
     ShowBg(3);
 
@@ -492,29 +488,7 @@ static void SetTitleScreenScene_Init(s16 *data)
 
 static void SetTitleScreenScene_FlashSprite(s16 *data)
 {
-    switch (tState)
-    {
-    case 0:
-        SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_BG1 | BLDCNT_EFFECT_LIGHTEN);
-        SetGpuReg(REG_OFFSET_BLDY, 0);
-        data[2] = 128;
-        UpdateScanlineEffectRegBuffer(data[2]);
-        tState++;
-        break;
-    case 1:
-        data[2] -= 4;
-        UpdateScanlineEffectRegBuffer(data[2]);
-        if (data[2] < 0)
-        {
-            gScanlineEffect.state = 3;
-            tState++;
-        }
-        break;
-    case 2:
-        SetGpuReg(REG_OFFSET_BLDCNT, 0);
-        SetGpuReg(REG_OFFSET_BLDY, 0);
-        SetTitleScreenScene(data, TITLESCREENSCENE_FADEIN);
-    }
+    SetTitleScreenScene(data, TITLESCREENSCENE_FADEIN);
 }
 
 static void SetTitleScreenScene_FadeIn(s16 *data)
@@ -522,86 +496,14 @@ static void SetTitleScreenScene_FadeIn(s16 *data)
     switch (tState)
     {
     case 0:
-        data[2] = 0;
+        ShowBg(0);
+        BlendPalettes(0x1FFF, 16, RGB_BLACK);
+        BeginNormalPaletteFade(0x1FFF, 0, 16, 0, RGB_BLACK);
         tState++;
         break;
     case 1:
-        data[2]++;
-        if (data[2] > 10)
-        {
-            TintPalette_GrayScale2(&gPlttBufferUnfaded[BG_PLTT_ID(13)], 16);
-            BeginNormalPaletteFade(1 << 13, 9, 16, 0, RGB_BLACK);
-            tState++;
-        }
-        break;
-    case 2:
         if (!gPaletteFade.active)
-        {
-            data[2] = 0;
-            tState++;
-        }
-        break;
-    case 3:
-        data[2]++;
-        if (data[2] > 36)
-        {
-            CreateTask(Task_TitleScreen_SlideWin0, 3);
-            BlendPalettesGradually(1 << 13, -4, 1, 16, RGB(30, 30, 31), 0, 0);
-            data[2] = 0;
-            tState++;
-        }
-        break;
-    case 4:
-        if (!IsBlendPalettesGraduallyTaskActive(0))
-        {
-            BlendPalettesGradually(1 << 13, -4, 15, 0, RGB(30, 30, 31), 0, 0);
-            tState++;
-        }
-        break;
-    case 5:
-        data[2]++;
-        if (data[2] > 20)
-        {
-            data[2] = 0;
-            BlendPalettesGradually(1 << 13, -4, 1, 16, RGB(30, 30, 31), 0, 0);
-            tState++;
-        }
-        break;
-    case 6:
-        if (!IsBlendPalettesGraduallyTaskActive(0))
-        {
-            BlendPalettesGradually(1 << 13, -4, 15, 0, RGB(30, 30, 31), 0, 0);
-            tState++;
-        }
-        break;
-    case 7:
-        data[2]++;
-        if (data[2] > 20)
-        {
-            data[2] = 0;
-            BlendPalettesGradually(1 << 13, -3, 0, 16, RGB(30, 30, 31), 0, 0);
-            tState++;
-        }
-        break;
-    case 8:
-        if (!IsBlendPalettesGraduallyTaskActive(0))
-        {
-            u32 palettes;
-            tHasCreatedBlankSprite = TRUE;
-            palettes = (PALETTES_BG & ~(1 << 13) & ~(1 << 14) & ~(1 << 15)) | (0x10000 << CreateBlankSprite());
-            BlendPalettes(palettes, 16, RGB(30, 30, 31));
-            BeginNormalPaletteFade(palettes, 1, 16, 0, RGB(30, 30, 31));
-            ShowBg(0);
-            CpuCopy16(gGraphics_TitleScreen_BoxArtMonPals, &gPlttBufferUnfaded[BG_PLTT_ID(13)], PLTT_SIZE_4BPP);
-            BlendPalettesGradually(1 << 13, 1, 15, 0, RGB(30, 30, 31), 0, 0);
-            tState++;
-        }
-        break;
-    case 9:
-        if (!IsBlendPalettesGraduallyTaskActive(0) && !gPaletteFade.active)
-        {
             SetTitleScreenScene(data, TITLESCREENSCENE_RUN);
-        }
         break;
     }
 }
@@ -615,7 +517,6 @@ static void SetTitleScreenScene_Run(s16 *data)
     {
     case 0:
         SetHelpContext(HELPCONTEXT_TITLE_SCREEN);
-        CreateTask(Task_TitleScreen_BlinkPressStart, 0);
 #if defined(FIRERED)
         CreateTask(Task_FlameSpawner, 5);
 #elif defined(LEAFGREEN)
@@ -676,7 +577,6 @@ static void SetTitleScreenScene_Restart(s16 *data)
         {
             FadeOutMapMusic(10);
             BeginNormalPaletteFade(PALETTES_ALL, 3, 0, 0x10, RGB_BLACK);
-            SignalEndTitleScreenPaletteSomethingTask();
             data[1]++;
         }
         break;
@@ -691,7 +591,6 @@ static void SetTitleScreenScene_Restart(s16 *data)
         data[2]++;
         if (data[2] >= 20)
         {
-            DestroyTask(FindTaskIdByFunc(Task_TitleScreen_BlinkPressStart));
             tState++;
         }
         break;
@@ -722,8 +621,7 @@ static void SetTitleScreenScene_Cry(s16 *data)
         else if (!IsSlashSpriteDeactivated(tSlashSpriteId))
         {
             BeginNormalPaletteFade((PALETTES_ALL & ~(1 << 0x1C) & ~(1 << 0x1D) & ~(1 << 0x1E) & ~(1 << 0x1F)), 0, 0, 16, RGB_WHITE);
-            SignalEndTitleScreenPaletteSomethingTask();
-            FadeOutBGM(4);
+                FadeOutBGM(4);
             tState++;
         }
         break;
@@ -810,56 +708,6 @@ static void Task_TitleScreen_SlideWin0(u8 taskId)
     }
 }
 
-static void Task_TitleScreen_BlinkPressStart(u8 taskId)
-{
-    s16 *data = gTasks[taskId].data;
-    s32 i;
-
-    if (data[15] && gPaletteFade.active)
-        data[14] = 1;
-    if (data[14] && !gPaletteFade.active)
-        DestroyTask(taskId);
-    else
-    {
-        if (!data[1])
-            data[2] = 60;
-        else
-            data[2] = 30;
-        data[0]++;
-        if (data[0] >= data[2])
-        {
-            data[0] = 0;
-            data[1] ^= 1;
-            if (data[1])
-            {
-                for (i = 0; i < 5; i++)
-                {
-                    gPlttBufferUnfaded[BG_PLTT_ID(15) + 1 + i] = gGraphics_TitleScreen_BackgroundPals[6];
-                    gPlttBufferFaded[BG_PLTT_ID(15) + 1 + i] = gGraphics_TitleScreen_BackgroundPals[6];
-                }
-            }
-            else
-            {
-                for (i = 0; i < 5; i++)
-                {
-                    gPlttBufferUnfaded[BG_PLTT_ID(15) + 1 + i] = gGraphics_TitleScreen_BackgroundPals[1 + i];
-                    gPlttBufferFaded[BG_PLTT_ID(15) + 1 + i] = gGraphics_TitleScreen_BackgroundPals[1 + i];
-                }
-            }
-            if (data[14])
-            {
-                BlendPalettes(0x00008000, gPaletteFade.y, gPaletteFade.blendColor);
-            }
-        }
-    }
-}
-
-static void SignalEndTitleScreenPaletteSomethingTask(void)
-{
-    u8 taskId = FindTaskIdByFunc(Task_TitleScreen_BlinkPressStart);
-    gTasks[taskId].data[15] = TRUE;
-}
-
 static void UpdateScanlineEffectRegBuffer(s16 y)
 {
     s32 i;
@@ -909,12 +757,11 @@ static void LoadMainTitleScreenPalsAndResetBgs(void)
     DestroyBlendPalettesGraduallyTask();
     ResetPaletteFadeControl();
     LoadPalette(gGraphics_TitleScreen_GameTitleLogoPals, BG_PLTT_ID(0), 13 * PLTT_SIZE_4BPP);
-    LoadPalette(gGraphics_TitleScreen_BoxArtMonPals, BG_PLTT_ID(13), PLTT_SIZE_4BPP);
-    LoadPalette(gGraphics_TitleScreen_BackgroundPals, BG_PLTT_ID(15), PLTT_SIZE_4BPP);
+    LoadPalette(gGraphics_TitleScreen_AquaBlueBgPals, BG_PLTT_ID(15), PLTT_SIZE_4BPP);
     LoadPalette(gGraphics_TitleScreen_BackgroundPals, BG_PLTT_ID(14), PLTT_SIZE_4BPP);
     ResetBgPositions();
     ClearGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON | DISPCNT_WIN1_ON | DISPCNT_OBJWIN_ON);
-    ShowBg(1);
+    HideBg(1);
     ShowBg(2);
     ShowBg(0);
     ShowBg(3);
