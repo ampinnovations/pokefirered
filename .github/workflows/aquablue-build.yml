@@ -45,7 +45,13 @@ jobs:
           print(f"Retrieved PNG: {image.size[0]}x{image.size[1]}, mode={image.mode}")
           PY
 
-      - name: Upload ROM and any retrieved title-source image
+      - name: Build corrected AquaBlue title artwork with the authentic Pokémon logo
+        if: hashFiles('aquablue-title-source.png') != ''
+        run: |
+          python3 tools/aquablue/prepare_title_art.py
+          file aquablue-title-corrected.png aquablue-title-logo.png aquablue-title-logo-4bpp.png
+
+      - name: Upload ROM and prepared title graphics
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -54,3 +60,6 @@ jobs:
           path: |
             poke*.gba
             aquablue-title-source.png
+            aquablue-title-corrected.png
+            aquablue-title-logo.png
+            aquablue-title-logo-4bpp.png
