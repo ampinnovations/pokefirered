@@ -58,8 +58,26 @@ def outlined_text(text, y, font, stroke=2):
 
 outlined_text("AQUABLUE", 38, title_font, 2)
 outlined_text("VERSION", 54, version_font, 1)
-logo.save(LOGO_ASSET)
 logo.save(LOGO_PREVIEW)
+
+def save_indexed(source, path, colours):
+    rgba = source.convert("RGBA")
+    alpha = rgba.getchannel("A")
+    rgb = Image.new("RGB", rgba.size, (0, 0, 0))
+    rgb.paste(rgba.convert("RGB"), mask=alpha)
+    quantized = rgb.quantize(colors=colours - 1, method=Image.Quantize.MEDIANCUT,
+                             dither=Image.Dither.NONE)
+    indices = quantized.point(lambda value: value + 1)
+    indices.paste(0, mask=alpha.point(lambda value: 255 if value < 128 else 0))
+    palette = [0, 0, 0] + (quantized.getpalette() or [])[:(colours - 1) * 3]
+    palette += [0] * (768 - len(palette))
+    indices.putpalette(palette)
+    indices.info["transparency"] = 0
+    indices.save(path, transparency=0)
+
+# gbagfx requires indexed PNG input: the title logo is 8bpp, and the featured
+# Pokémon is 4bpp (16 palette entries, with palette index zero transparent).
+save_indexed(logo, LOGO_ASSET, 256)
 
 # Isolate Blastoise from the supplied title artwork for the native 96x96
 # featured-Pokémon layer. Flood-fill only edge-connected backdrop colours;
@@ -106,7 +124,7 @@ mon = Image.new("RGBA", (96, 96), (0, 0, 0, 0))
 mon.alpha_composite(crop, ((96 - crop.width) // 2, (96 - crop.height) // 2))
 # The normal build rules consume PNG source assets and generate the .4bpp
 # tiles, .bin tilemaps, and palette binaries used by title_screen.c.
-mon.save(MON_ASSET)
+save_indexed(mon, MON_ASSET, 16)
 
 # Preserve a full-size visual record for CI artifact inspection.
 image.save(CORRECTED_PREVIEW)
