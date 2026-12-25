@@ -52,7 +52,7 @@ jobs:
           mon = Image.open("graphics/title_screen/firered/box_art_mon.png")
           assert logo.size == (256, 64), logo.size
           assert mon.size == (96, 96), mon.size
-          assert logo.mode == "RGBA" and mon.mode == "RGBA"
+          assert logo.mode == "P" and mon.mode == "P", (logo.mode, mon.mode)
           print("Validated title logo (256x64) and Blastoise layer (96x96).")
           PY
 
