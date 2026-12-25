@@ -77,7 +77,10 @@ def save_indexed(source, path, colours):
 
 # gbagfx requires indexed PNG input: the title logo is 8bpp, and the featured
 # Pokémon is 4bpp (16 palette entries, with palette index zero transparent).
-save_indexed(logo, LOGO_ASSET, 256)
+# FireRed's title-screen loader copies exactly 13 * 16 palette entries (208).
+# Keep every generated logo index inside that loaded range; a full 256-colour
+# palette leaves the upper 48 entries uninitialised and produces corrupted art.
+save_indexed(logo, LOGO_ASSET, 208)
 
 # Isolate Blastoise from the supplied title artwork for the native 96x96
 # featured-Pokémon layer. Flood-fill only edge-connected backdrop colours;
