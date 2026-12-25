@@ -49,7 +49,6 @@ static void SetGpuRegsForTitleScreenRun(void);
 static void SetTitleScreenScene_Restart(s16 *data);
 static void SetTitleScreenScene_Cry(s16 *data);
 static void Task_TitleScreen_SlideWin0(u8 taskId);
-static void Task_TitleScreen_BlinkPressStart(u8 taskId);
 static void SignalEndTitleScreenPaletteSomethingTask(void);
 static void UpdateScanlineEffectRegBuffer(s16 y);
 static void ScheduleStopScanlineEffect(void);
@@ -684,7 +683,6 @@ static void SetTitleScreenScene_Restart(s16 *data)
     case 2:
         if (IsNotWaitingForBGMStop() && !gPaletteFade.active)
         {
-            DestroyTask(FindTaskIdByFunc(Task_TitleScreen_BlinkPressStart));
             data[2] = 0;
             tState++;
         }
