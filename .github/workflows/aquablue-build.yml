@@ -30,11 +30,11 @@ jobs:
       - name: Build FireRed baseline ROM
         run: make -j2 all
 
-      - name: Retrieve the existing AquaBlue title-screen source image
+      - name: Retrieve the AquaBlue title-screen source image from Postimages
         continue-on-error: true
         run: |
           curl --fail --location --retry 3 --retry-delay 2 \
-            'https://i.ibb.co/bgFMWc5K/705faa5d-724b-41b3-b5df-0466d7f0d975.png' \
+            'https://i.postimg.cc/rFK1Z3Ph/705faa5d-724b-41b3-b5df-0466d7f0d975.png' \
             --output aquablue-title-source.png
           file aquablue-title-source.png
           python3 - <<'PY'
