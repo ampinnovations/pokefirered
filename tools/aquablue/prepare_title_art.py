@@ -65,7 +65,7 @@ def remove_connected_sky(crop, sky):
         if y+1<h: queue.append(k+w)
     return crop
 
-sky = bg.getpixel((2,2))
+sky = bg.getpixel((5,20))
 main_title = remove_connected_sky(bg.crop((12,12,190,60)), sky)
 version = remove_connected_sky(bg.crop((54,60,151,86)), sky)
 if main_title.getbbox(): main_title = main_title.crop(main_title.getbbox())
