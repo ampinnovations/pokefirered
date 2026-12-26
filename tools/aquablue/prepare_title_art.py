@@ -2,7 +2,7 @@
 """Prepare AquaBlue's authentic title logo and full-screen custom artwork for GBA."""
 from pathlib import Path
 import struct
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 SOURCE = Path("aquablue-title-source.png")
 WORDMARK = Path("graphics/title_screen/firered/game_title_logo.png")
@@ -19,7 +19,7 @@ if image.size != (1280, 853):
 if sheet.size != (256, 64):
     raise SystemExit(f"Unexpected logo sheet dimensions: {sheet.size}")
 
-# Keep the official Pokémon wordmark from the original FireRed title asset.
+# Extract the authentic Pokémon wordmark from the original FireRed title sheet.
 wordmark = sheet.crop((0, 0, 176, 64))
 pix = wordmark.load()
 for y in range(wordmark.height):
@@ -30,23 +30,62 @@ for y in range(wordmark.height):
 bbox = wordmark.getbbox()
 if bbox:
     wordmark = wordmark.crop(bbox)
-logo = Image.new("RGBA", (256, 64), (0, 0, 0, 0))
-wordmark.thumbnail((190, 40), Image.Resampling.LANCZOS)
+
+# Reuse the actual AquaBlue lettering and VERSION line from the user's art,
+# rather than substituting a generic system font.
+def remove_connected_sky(crop, sky):
+    crop = crop.convert("RGBA")
+    p = crop.load()
+    w, h = crop.size
+    seen = bytearray(w*h)
+    queue = []
+    def is_sky(x, y):
+        r,g,b,a = p[x,y]
+        return (r > 175 and g > 135 and b < 135
+                and abs(r-sky[0]) < 95 and abs(g-sky[1]) < 95
+                and abs(b-sky[2]) < 95)
+    for x in range(w):
+        queue.extend((x, (h-1)*w+x))
+    for y in range(h):
+        queue.extend((y*w, y*w+w-1))
+    head = 0
+    while head < len(queue):
+        k = queue[head]; head += 1
+        if seen[k]:
+            continue
+        seen[k] = 1
+        x, y = k % w, k // w
+        if not is_sky(x,y):
+            continue
+        p[x,y] = (0,0,0,0)
+        if x: queue.append(k-1)
+        if x+1<w: queue.append(k+1)
+        if y: queue.append(k-w)
+        if y+1<h: queue.append(k+w)
+    return crop
+
+sky = bg.getpixel((2,2))
+main_title = remove_connected_sky(bg.crop((12,12,190,60)), sky)
+version = remove_connected_sky(bg.crop((54,60,151,86)), sky)
+if main_title.getbbox(): main_title = main_title.crop(main_title.getbbox())
+if version.getbbox(): version = version.crop(version.getbbox())
+wordmark.thumbnail((132,22), Image.Resampling.LANCZOS)
+main_title = main_title.resize((154,27), Image.Resampling.LANCZOS)
+version.thumbnail((92,10), Image.Resampling.LANCZOS)
+logo = Image.new("RGBA", (256,64), (0,0,0,0))
 logo.alpha_composite(wordmark, ((256-wordmark.width)//2, 0))
-draw = ImageDraw.Draw(logo)
-try:
-    title_font = ImageFont.truetype("DejaVuSansCondensed-Bold.ttf", 15)
-    version_font = ImageFont.truetype("DejaVuSans-Bold.ttf", 8)
-except OSError:
-    title_font = ImageFont.load_default()
-    version_font = ImageFont.load_default()
-def outlined(text, y, font, stroke):
-    b = draw.textbbox((0,0), text, font=font, stroke_width=stroke)
-    x = (256-(b[2]-b[0]))//2-b[0]
-    draw.text((x,y), text, font=font, fill="white", stroke_width=stroke,
-              stroke_fill=(16,38,112,255))
-outlined("AQUABLUE", 39, title_font, 2)
-outlined("VERSION", 54, version_font, 1)
+logo.alpha_composite(main_title, (4, 23))
+logo.alpha_composite(version, ((256-version.width)//2, 51))
+
+# Clear the artwork's original title lettering from the background so the
+# layered logo is not duplicated. Preserve the small left cloud and Blastoise.
+left_cloud = bg.crop((4,67,45,89))
+draw_bg = ImageDraw.Draw(bg)
+draw_bg.rectangle((0,0,200,58), fill=sky)
+draw_bg.rectangle((0,58,154,89), fill=sky)
+bg.paste(left_cloud, (4,67))
+bg.save(BG_PREVIEW)
+
 def save_indexed(src, path, colours):
     rgba=src.convert("RGBA"); alpha=rgba.getchannel("A")
     rgb=Image.new("RGB",src.size,(0,0,0)); rgb.paste(rgba.convert("RGB"),mask=alpha)
@@ -60,7 +99,6 @@ logo.save(LOGO_PREVIEW)
 # The custom artwork itself supplies both the yellow sky/ocean and the
 # illustrated Blastoise foreground. It is rendered as one native GBA BG.
 bg=image.resize((240,160),Image.Resampling.LANCZOS)
-bg.save(BG_PREVIEW)
 chosen=None
 for ncol in range(16,5,-1):
     q=bg.quantize(colors=ncol,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE)
