@@ -81,7 +81,7 @@ logo.alpha_composite(version, (40, 51))
 # Clear the artwork's original title lettering from the background so the
 # layered logo is not duplicated. Preserve the small left cloud and Blastoise.
 left_cloud = bg.crop((4,67,45,89))
-center_cloud = bg.crop((48,80,80,99))
+center_cloud = bg.crop((48,88,80,99))
 mid_cloud = bg.crop((130,87,161,103))
 top_cloud = bg.crop((207,26,239,46))
 draw_bg = ImageDraw.Draw(bg)
@@ -89,7 +89,7 @@ draw_bg.rectangle((0,0,239,58), fill=sky)
 draw_bg.rectangle((0,58,154,89), fill=sky)
 bg.paste(top_cloud, (207,26))
 bg.paste(left_cloud, (4,67))
-bg.paste(center_cloud, (48,80))
+bg.paste(center_cloud, (48,88))
 bg.paste(mid_cloud, (130,87))
 bg.save(BG_PREVIEW)
 
