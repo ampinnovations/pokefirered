@@ -88,7 +88,7 @@ BG_TILES.write_bytes(raw)
 tilemap=bytearray(32*32*2)
 for y in range(20):
     for x in range(30):
-        struct.pack_into("<H",tilemap,(y*32+x)*2,entries[y*30+x])
+        struct.pack_into("<H",tilemap,(y*32+x)*2,entries[y*30+x] | (15 << 12))
 BG_MAP.write_bytes(tilemap)
 palette=q.getpalette() or []
 colors=[]
