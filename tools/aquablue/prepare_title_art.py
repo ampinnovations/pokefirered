@@ -7,9 +7,8 @@ from PIL import Image, ImageDraw, ImageFont
 SOURCE = Path("aquablue-title-source.png")
 WORDMARK = Path("graphics/title_screen/firered/game_title_logo.png")
 LOGO_ASSET = WORDMARK
-BG_TILES = Path("graphics/title_screen/firered/aquablue_bg.4bpp")
+BG_TILES_PNG = Path("graphics/title_screen/firered/aquablue_bg.png")
 BG_MAP = Path("graphics/title_screen/firered/aquablue_bg.bin")
-BG_PAL = Path("graphics/title_screen/firered/aquablue_bg.gbapal")
 BG_PREVIEW = Path("aquablue-title-corrected.png")
 LOGO_PREVIEW = Path("aquablue-title-logo.png")
 
@@ -78,26 +77,24 @@ for ncol in range(16,5,-1):
 if chosen is None:
     raise SystemExit("AquaBlue background exceeds the 512-tile BG2 VRAM budget after quantization.")
 q,tiles,entries,ncol=chosen
-raw=bytearray()
-for tile in tiles:
-    for y in range(8):
-        for x in range(0,8,2):
-            raw.append((tile[y*8+x]&15)|((tile[y*8+x+1]&15)<<4))
-BG_TILES.write_bytes(raw)
+# gbagfx consumes an indexed PNG and emits the .4bpp tiles and .gbapal
+# palette during the normal build. Store the deduplicated 8x8 tile atlas in
+# row-major order so the custom map's tile indices match the generated data.
+atlas=Image.new("P",(16*8,32*8),0)
+atlas.putpalette(q.getpalette() or [0]*768)
+for ti,tile in enumerate(tiles):
+    tile_img=Image.new("P",(8,8),0)
+    tile_img.putpalette(q.getpalette() or [0]*768)
+    tile_img.putdata(tile)
+    atlas.paste(tile_img,((ti%16)*8,(ti//16)*8))
+atlas.save(BG_TILES_PNG)
 # 32x32 text screen: 30x20 visible, remaining cells point to tile zero.
 tilemap=bytearray(32*32*2)
 for y in range(20):
     for x in range(30):
         struct.pack_into("<H",tilemap,(y*32+x)*2,entries[y*30+x] | (15 << 12))
 BG_MAP.write_bytes(tilemap)
-palette=q.getpalette() or []
-colors=[]
-for i in range(16):
-    if i<ncol: r,g,b=palette[i*3:i*3+3]
-    else: r=g=b=0
-    colors.append((r>>3)|((g>>3)<<5)|((b>>3)<<10))
-BG_PAL.write_bytes(struct.pack("<16H",*colors))
-assert len(raw)==len(tiles)*32 and len(raw)<=16384
-assert len(tilemap)==2048 and len(colors)==16
+assert len(tiles)<=512 and atlas.size==(128,256)
+assert len(tilemap)==2048
 print(f"Logo: official Pokémon wordmark + AquaBlue/Version, 256x64")
-print(f"Custom full-screen Blastoise/yellow-sky/ocean BG: 240x160, {ncol} colours, {len(tiles)} unique tiles, {len(raw)} bytes")
+print(f"Custom full-screen Blastoise/yellow-sky/ocean BG: 240x160, {ncol} colours, {len(tiles)} unique tiles, {len(tiles)*32} bytes")
