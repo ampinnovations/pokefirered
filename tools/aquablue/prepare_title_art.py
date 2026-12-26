@@ -18,6 +18,7 @@ if image.size != (1280, 853):
     raise SystemExit(f"Unexpected source dimensions: {image.size}")
 if sheet.size != (256, 64):
     raise SystemExit(f"Unexpected logo sheet dimensions: {sheet.size}")
+bg = image.resize((240,160), Image.Resampling.LANCZOS)
 
 # Extract the authentic Pokémon wordmark from the original FireRed title sheet.
 wordmark = sheet.crop((0, 0, 176, 64))
@@ -98,7 +99,6 @@ logo.save(LOGO_PREVIEW)
 
 # The custom artwork itself supplies both the yellow sky/ocean and the
 # illustrated Blastoise foreground. It is rendered as one native GBA BG.
-bg=image.resize((240,160),Image.Resampling.LANCZOS)
 chosen=None
 for ncol in range(16,5,-1):
     q=bg.quantize(colors=ncol,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE)
