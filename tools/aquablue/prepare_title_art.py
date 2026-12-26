@@ -76,14 +76,16 @@ version.thumbnail((92,10), Image.Resampling.LANCZOS)
 logo = Image.new("RGBA", (256,64), (0,0,0,0))
 logo.alpha_composite(wordmark, ((256-wordmark.width)//2, 0))
 logo.alpha_composite(main_title, (4, 23))
-logo.alpha_composite(version, ((256-version.width)//2, 51))
+logo.alpha_composite(version, (40, 51))
 
 # Clear the artwork's original title lettering from the background so the
 # layered logo is not duplicated. Preserve the small left cloud and Blastoise.
 left_cloud = bg.crop((4,67,45,89))
+top_cloud = bg.crop((207,26,239,46))
 draw_bg = ImageDraw.Draw(bg)
-draw_bg.rectangle((0,0,200,58), fill=sky)
+draw_bg.rectangle((0,0,239,58), fill=sky)
 draw_bg.rectangle((0,58,154,89), fill=sky)
+bg.paste(top_cloud, (207,26))
 bg.paste(left_cloud, (4,67))
 bg.save(BG_PREVIEW)
 
